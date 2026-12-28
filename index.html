@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>《參觀自然教育中心》補筆畫小遊戲</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'Noto Sans TC', 'PingFang HK', 'Microsoft JhengHei', sans-serif;
+      background-color: #f6f3e8;
+      background-image:
+        radial-gradient(#e4dec7 1.5px, transparent 1.5px),
+        radial-gradient(#e4dec7 1.5px, transparent 1.5px);
+      background-size: 32px 32px;
+      background-position: 0 0, 16px 16px;
+      color: #2f3e34;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* 楷體：令詞語、句子、選字格更似課本字形 */
+    .kai {
+      font-family: 'LXGW WenKai TC', 'BiauKai', 'DFKai-SB', 'Kaiti TC', 'KaiTi', 'STKaiti', 'Noto Sans TC', serif;
+    }
+    .hl-char { color: #d9731a; }
+
+    .btn-game {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .btn-game:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18) !important;
+    }
+    .btn-game:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    @keyframes nextGlow {
+      0%, 100% { filter: brightness(1); transform: scale(1); }
+      50% { filter: brightness(1.15); transform: scale(1.04); }
+    }
+    .next-glow { animation: nextGlow 1s infinite ease-in-out; }
+
+    #canvas-container {
+      touch-action: none;
+      position: relative;
+      background: #fffdf7;
+      border-radius: 1.5rem;
+      box-shadow:
+        inset 0 2px 10px rgba(74, 107, 83, 0.08),
+        0 10px 25px rgba(74, 107, 83, 0.12);
+    }
+    #writing-canvas { touch-action: none; }
+
+    /* 選字格 */
+    .tile {
+      position: relative;
+      width: 2.75rem;
+      height: 2.75rem;
+      border-radius: 0.9rem;
+      border: 2px solid #d9d2b8;
+      background: #fffdf7;
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: #9aa79e;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .tile-done { background: #e3f4e6; border-color: #7fc994; color: #2b4c3b; }
+    .tile-current {
+      border-color: #f0a63a;
+      box-shadow: 0 0 0 3px rgba(240, 166, 58, 0.35);
+      color: #2b4c3b;
+      transform: translateY(-2px);
+    }
+    .tile-star { position: absolute; top: -0.6rem; right: -0.5rem; font-size: 0.95rem; }
+
+    /* 輔助程度切換 */
+    .seg-btn {
+      padding: 0.4rem 0.8rem;
+      border-radius: 9999px;
+      font-weight: 900;
+      font-size: 0.9rem;
+      color: #5b6f7b;
+      background: transparent;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .seg-active { background: #4da1d4; color: #ffffff; box-shadow: 0 2px 0 #246085; }
+
+    /* 貼紙 */
+    .sticker {
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.45rem;
+      background: #f4f1e4;
+      border: 2px dashed #d9d2b8;
+    }
+    .sticker-got { background: #fff4cf; border: 2px solid #f2c94c; }
+    .sticker-lock { opacity: 0.4; filter: grayscale(1); }
+
+    @keyframes popIn {
+      0% { transform: scale(0.3) rotate(-15deg); opacity: 0; }
+      60% { transform: scale(1.18) rotate(8deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .star-pop { animation: popIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes floatUpFade {
+      0% { transform: translateY(0) scale(0.8) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(-90px) scale(1.3) rotate(180deg); opacity: 0; }
+    }
+    .confetti-piece {
+      position: fixed;
+      pointer-events: none;
+      z-index: 60;
+      font-size: 2rem;
+      animation: floatUpFade 1.2s ease-out forwards;
+    }
+
+    @keyframes gentlePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+    .speaking-pulse { animation: gentlePulse 0.9s infinite ease-in-out; }
+
+    #feedback-toast {
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-start p-3 sm:p-5 md:p-6">
+
+  <!-- 頂部：標題＋選字列 -->
+  <header class="w-full max-w-5xl mb-4 flex flex-col md:flex-row items-center justify-between gap-3 bg-[#fffdf7]/90 backdrop-blur border-2 border-[#d9d2b8] rounded-3xl px-4 py-3 sm:px-6 sm:py-4 shadow-sm">
+    <div class="flex items-center gap-3 text-center sm:text-left">
+      <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#5c946e] to-[#3f6f4f] flex items-center justify-center text-white text-2xl shadow-md shrink-0">🌿</div>
+      <div>
+        <h1 class="text-xl sm:text-2xl font-black text-[#2b4c3b] tracking-wide">參觀自然教育中心</h1>
+        <p class="text-sm sm:text-base font-bold text-[#617869]" id="student-line">補筆畫小遊戲</p>
+      </div>
+    </div>
+
+    <div class="flex flex-col items-center md:items-end gap-2">
+      <span class="text-xs sm:text-sm font-bold text-[#5e7365]" id="progress-label">完成進度：0 / 8</span>
+      <div id="tiles" class="flex flex-wrap items-center justify-center gap-2 pt-1"></div>
+    </div>
+  </header>
+
+  <main class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
+
+    <!-- 左：插圖、詞語、句子、貼紙 -->
+    <section class="lg:col-span-5 bg-[#fffdf7] border-4 border-[#dce5d8] rounded-3xl p-4 sm:p-6 shadow-md flex flex-col justify-between">
+      <div class="flex items-center justify-between mb-3 gap-2">
+        <span id="level-badge" class="inline-flex items-center px-3 py-1 rounded-full bg-[#e6f0e8] text-[#2f5d42] font-black text-sm sm:text-base">第 1 關</span>
+        <span id="stroke-name-badge" class="inline-flex items-center px-3 py-1 rounded-full bg-[#fff1d6] text-[#9b5b10] font-black text-sm sm:text-base border border-[#f2d08f]">補上：橫</span>
+      </div>
+
+      <div id="illustration-box" class="w-full aspect-[4/3] rounded-2xl overflow-hidden border-2 border-[#e7e2cc] bg-[#eef7f1] flex items-center justify-center shadow-inner mb-4"></div>
+
+      <div class="text-center space-y-2">
+        <div class="kai text-4xl sm:text-5xl font-bold text-[#2a4a39] tracking-wider" id="word-title">大自然</div>
+        <p id="lesson-sentence" class="kai text-lg sm:text-xl font-bold text-[#566b5e] bg-[#f4f1e4] rounded-2xl px-4 py-2.5 leading-relaxed border border-[#e3dec8]"></p>
+      </div>
+
+      <div class="mt-4">
+        <p class="text-xs sm:text-sm font-black text-[#7a6a3a] mb-1.5">🎁 我的貼紙簿</p>
+        <div id="sticker-shelf" class="flex flex-wrap gap-1.5"></div>
+      </div>
+    </section>
+
+    <!-- 右：米字格書寫區 -->
+    <section class="lg:col-span-7 bg-[#fffdf7] border-4 border-[#d6e4ec] rounded-3xl p-4 sm:p-6 shadow-md flex flex-col items-center justify-between">
+      <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-2">
+        <p id="instruction-text" class="text-lg sm:text-xl font-black text-[#2c4a5e]"></p>
+        <div class="flex items-center gap-3 text-xs sm:text-sm font-bold text-[#5b6f7b]">
+          <span class="inline-flex items-center gap-1"><span class="w-3.5 h-3.5 rounded-full bg-[#22c55e] inline-block border-2 border-white shadow"></span>起筆</span>
+          <span class="inline-flex items-center gap-1"><span class="w-3.5 h-3.5 rounded-full bg-[#ef4444] inline-block border-2 border-white shadow"></span>收筆</span>
+        </div>
+      </div>
+
+      <!-- 輔助程度 -->
+      <div class="w-full flex items-center justify-center sm:justify-end gap-2 mb-3">
+        <span class="text-xs sm:text-sm font-bold text-[#5b6f7b]">輔助程度：</span>
+        <div id="difficulty-seg" class="inline-flex bg-[#eaf2f7] border-2 border-[#cfe0ea] rounded-full p-1 gap-1">
+          <button type="button" class="seg-btn" data-diff="easy">🐣 輕鬆</button>
+          <button type="button" class="seg-btn" data-diff="normal">🐥 普通</button>
+          <button type="button" class="seg-btn" data-diff="hard">🦅 挑戰</button>
+        </div>
+      </div>
+
+      <div class="w-full max-w-[380px] sm:max-w-[420px] aspect-square mx-auto relative">
+        <div id="canvas-container" class="w-full h-full border-4 border-[#8ab0c4] overflow-hidden">
+          <canvas id="writing-canvas" class="w-full h-full block cursor-crosshair"></canvas>
+        </div>
+        <div id="success-banner" class="hidden absolute inset-x-4 bottom-4 bg-[#2e7d4f]/95 text-white rounded-2xl py-2.5 px-4 text-center shadow-lg border-2 border-[#a7f3d0] pointer-events-none">
+          <span id="success-text" class="text-xl sm:text-2xl font-black tracking-wide">🌟 好叻呀！完成啦！ 🌟</span>
+        </div>
+      </div>
+
+      <div class="w-full grid grid-cols-2 sm:grid-cols-5 gap-3 mt-5">
+        <button id="btn-speak" type="button" class="btn-game flex items-center justify-center gap-1.5 py-3.5 px-2 rounded-2xl bg-gradient-to-b from-[#4da1d4] to-[#327fae] text-white font-black text-base sm:text-lg shadow-[0_5px_0_#246085] border-2 border-[#7cc0e8]">
+          <span>🔊</span><span>聽讀音</span>
+        </button>
+        <button id="btn-hint" type="button" class="btn-game flex items-center justify-center gap-1.5 py-3.5 px-2 rounded-2xl bg-gradient-to-b from-[#f4b644] to-[#d9911d] text-white font-black text-base sm:text-lg shadow-[0_5px_0_#a86e10] border-2 border-[#fad58c]">
+          <span>💡</span><span>提示</span>
+        </button>
+        <button id="btn-demo" type="button" class="btn-game flex items-center justify-center gap-1.5 py-3.5 px-2 rounded-2xl bg-gradient-to-b from-[#a78bda] to-[#7f5fc0] text-white font-black text-base sm:text-lg shadow-[0_5px_0_#5b3f99] border-2 border-[#cdbcf0]">
+          <span>✍️</span><span>睇筆順</span>
+        </button>
+        <button id="btn-clear" type="button" class="btn-game flex items-center justify-center gap-1.5 py-3.5 px-2 rounded-2xl bg-gradient-to-b from-[#e88473] to-[#cc5d4b] text-white font-black text-base sm:text-lg shadow-[0_5px_0_#9b4132] border-2 border-[#f5b4a9]">
+          <span>🧹</span><span>重寫</span>
+        </button>
+        <button id="btn-next" type="button" class="btn-game col-span-2 sm:col-span-1 flex items-center justify-center gap-1.5 py-3.5 px-2 rounded-2xl bg-gradient-to-b from-[#5eb176] to-[#3c8d55] text-white font-black text-base sm:text-lg shadow-[0_5px_0_#29693d] border-2 border-[#94d8a7]">
+          <span>下一字</span><span>➡️</span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="w-full max-w-5xl mt-4 text-center text-[11px] text-[#9aa08c]">
+    筆畫字形資料：Hanzi Writer / Make Me a Hanzi（開源）
+  </footer>
+
+  <div id="feedback-toast" class="fixed top-4 left-1/2 -translate-x-1/2 -translate-y-24 opacity-0 z-50 bg-[#2f4f3c] text-white font-black text-base sm:text-lg px-6 py-3 rounded-full shadow-xl border-2 border-[#a7f3d0] pointer-events-none whitespace-nowrap">
+    試吓由綠點畫去紅點呀！
+  </div>
+
+  <div id="finish-modal" class="hidden fixed inset-0 z-50 bg-[#1f3328]/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#fffdf7] border-4 border-[#7fc994] rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl">
+      <div class="text-6xl mb-3">🏆</div>
+      <h2 id="finish-title" class="text-2xl sm:text-3xl font-black text-[#265438] mb-2">好叻呀！</h2>
+      <p id="finish-text" class="text-base sm:text-lg font-bold text-[#526b5c] mb-4"></p>
+      <div id="finish-stickers" class="flex flex-wrap justify-center gap-2 text-4xl mb-6"></div>
+      <button id="btn-restart" type="button" class="btn-game w-full py-4 rounded-2xl bg-gradient-to-b from-[#5eb176] to-[#3c8d55] text-white font-black text-xl shadow-[0_5px_0_#29693d] border-2 border-[#94d8a7]">
+        🔄 再玩一次
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================
+     * 0. 基本設定
+     * ========================================================= */
+    const STUDENT_NAME = '張瑋樂';
+    const HANZI_DATA_URL = ch =>
+      `https://cdn.jsdelivr.net/npm/hanzi-writer-data@2.0/${encodeURIComponent(ch)}.json`;
+
+    const INK = '#2a363b';
+    const GHOST = '#e4e9ed';
+    const GREEN = '#2a9d63';
+    const ORANGE = '#f08c2e';
+
+    const DIFFS = {
+      easy:   { tol: 0.20, pass: 0.62, ghost: true,  dash: true  },
+      normal: { tol: 0.14, pass: 0.78, ghost: true,  dash: false },
+      hard:   { tol: 0.10, pass: 0.90, ghost: false, dash: false }
+    };
+    const PRAISES = ['好叻呀', '做得好', '好嘢', '真係叻', '勁呀'];
+
+    /* =========================================================
+     * 1. 關卡資料
+     *    strokes：按筆順排列的後備筆畫（0~100 座標），網上字形載入失敗時使用
+     *    missingIndex：要學生補上的那一筆（由 0 開始數）
+     * ========================================================= */
+    const MU_STROKES = [
+      { t: 'heng', p: [[18, 36], [50, 35], [82, 34]] },
+      { t: 'shu',  p: [[50, 12], [50, 50], [50, 88]] },
+      { t: 'pie',  p: [[49, 37], [39, 54], [27, 68], [14, 78]] },
+      { t: 'na',   p: [[51, 37], [61, 53], [73, 67], [87, 78]] }
+    ];
+
+    const LEVELS = [
+      {
+        char: '大', word: '大自然', strokeLabel: '橫', sticker: '🌳',
+        sentence: '自然教育中心有很多大自然的珍寶。',
+        instruction: '請幫「大」字補上中間的橫線',
+        speakIntro: '大，大自然。請幫大字補上中間的橫線，由綠點畫去紅點。',
+        missingIndex: 0,
+        strokeNames: ['橫', '撇', '捺'],
+        strokes: [
+          { t: 'heng', p: [[20, 42], [50, 41], [80, 40]] },
+          { t: 'pie',  p: [[50, 16], [49, 40], [43, 58], [31, 74], [17, 85]] },
+          { t: 'na',   p: [[50, 42], [57, 58], [69, 72], [85, 84]] }
+        ],
+        svg: `
+          <svg viewBox="0 0 400 300" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="sky1" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#87ceeb"/><stop offset="100%" stop-color="#dff6ff"/>
+              </linearGradient>
+              <linearGradient id="hill1" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#6dbb78"/><stop offset="100%" stop-color="#3f874b"/>
+              </linearGradient>
+            </defs>
+            <rect width="400" height="300" fill="url(#sky1)"/>
+            <circle cx="325" cy="65" r="36" fill="#ffd95c"/>
+            <circle cx="325" cy="65" r="46" fill="#ffd95c" opacity="0.35"/>
+            <ellipse cx="95" cy="65" rx="34" ry="18" fill="#ffffff" opacity="0.9"/>
+            <ellipse cx="122" cy="58" rx="28" ry="16" fill="#ffffff" opacity="0.9"/>
+            <ellipse cx="220" cy="88" rx="26" ry="13" fill="#ffffff" opacity="0.85"/>
+            <path d="M-10,210 Q110,120 230,200 T410,190 L410,310 L-10,310 Z" fill="#8ccf91"/>
+            <path d="M-10,230 Q140,165 290,225 T420,210 L420,310 L-10,310 Z" fill="url(#hill1)"/>
+            <rect x="75" y="160" width="18" height="65" rx="6" fill="#8c5a3c"/>
+            <circle cx="84" cy="145" r="38" fill="#469653"/>
+            <circle cx="62" cy="158" r="24" fill="#5ab068"/>
+            <circle cx="106" cy="155" r="24" fill="#3a8046"/>
+            <g transform="translate(275, 220)">
+              <ellipse cx="0" cy="14" rx="46" ry="14" fill="#2f6638" opacity="0.25"/>
+              <path d="M-42,10 C-42,-18 10,-32 36,-10 C48,0 44,18 28,22 C0,28 -42,24 -42,10 Z" fill="#f5c690" stroke="#c98544" stroke-width="3"/>
+              <path d="M-24,10 C-24,-6 4,-14 18,-2 C24,4 22,12 12,14" fill="none" stroke="#c98544" stroke-width="3" stroke-linecap="round"/>
+            </g>
+            <circle cx="168" cy="245" r="7" fill="#ff9eb5"/><circle cx="168" cy="245" r="3" fill="#ffd95c"/>
+            <circle cx="195" cy="232" r="7" fill="#fff099"/><circle cx="195" cy="232" r="3" fill="#f08c4b"/>
+            <g transform="translate(185,115)">
+              <ellipse cx="-10" cy="-6" rx="11" ry="8" fill="#ff8fab" transform="rotate(-25)"/>
+              <ellipse cx="10" cy="-6" rx="11" ry="8" fill="#ffb3c6" transform="rotate(25)"/>
+              <rect x="-2" y="-12" width="4" height="18" rx="2" fill="#4a3728"/>
+            </g>
+          </svg>`
+      },
+      {
+        char: '人', word: '人們', strokeLabel: '捺', sticker: '🧒',
+        sentence: '自然教育中心幫助人們認識大自然。',
+        instruction: '請幫「人」字補上右邊的捺',
+        speakIntro: '人，人們。請幫人字補上右邊斜斜的捺，由綠點畫去紅點。',
+        missingIndex: 1,
+        strokeNames: ['撇', '捺'],
+        strokes: [
+          { t: 'pie', p: [[50, 16], [47, 38], [41, 58], [30, 74], [16, 85]] },
+          { t: 'na',  p: [[48, 40], [57, 56], [69, 71], [85, 84]] }
+        ],
+        svg: `
+          <svg viewBox="0 0 400 300" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="300" fill="#eef6fb"/>
+            <rect x="0" y="215" width="400" height="85" fill="#d8ead2"/>
+            <rect x="295" y="130" width="10" height="105" fill="#8b5e3c"/>
+            <rect x="242" y="112" width="116" height="44" rx="10" fill="#f7e2b2" stroke="#8b5e3c" stroke-width="3"/>
+            <text x="300" y="140" text-anchor="middle" font-size="16" font-weight="bold" fill="#4f3620">自然中心</text>
+            <g transform="translate(110, 155)">
+              <circle cx="0" cy="-24" r="24" fill="#ffd6b3"/>
+              <path d="M-24,-28 C-24,-52 24,-52 24,-28 Z" fill="#4a3728"/>
+              <circle cx="-8" cy="-24" r="3" fill="#2f251d"/><circle cx="8" cy="-24" r="3" fill="#2f251d"/>
+              <path d="M-7,-14 Q0,-7 7,-14" fill="none" stroke="#c96b59" stroke-width="3" stroke-linecap="round"/>
+              <rect x="-22" y="2" width="44" height="58" rx="14" fill="#4da1d4"/>
+              <rect x="-18" y="60" width="14" height="28" rx="6" fill="#3a5a78"/>
+              <rect x="4" y="60" width="14" height="28" rx="6" fill="#3a5a78"/>
+            </g>
+            <g transform="translate(195, 162)">
+              <circle cx="0" cy="-22" r="22" fill="#ffdfc2"/>
+              <path d="M-22,-25 C-22,-48 22,-48 22,-25 Z" fill="#5c4033"/>
+              <circle cx="-7" cy="-22" r="3" fill="#2f251d"/><circle cx="7" cy="-22" r="3" fill="#2f251d"/>
+              <path d="M-6,-13 Q0,-7 6,-13" fill="none" stroke="#c96b59" stroke-width="3" stroke-linecap="round"/>
+              <rect x="-20" y="2" width="40" height="52" rx="14" fill="#f28482"/>
+              <rect x="-16" y="54" width="12" height="26" rx="5" fill="#4f6d7a"/>
+              <rect x="4" y="54" width="12" height="26" rx="5" fill="#4f6d7a"/>
+            </g>
+          </svg>`
+      },
+      {
+        char: '天', word: '天才藝術家', strokeLabel: '橫', sticker: '🎨',
+        sentence: '大自然就像一個天才藝術家。',
+        instruction: '請幫「天」字補上最上面的橫線',
+        speakIntro: '天，天才藝術家。請幫天字補上最上面的橫線，由綠點畫去紅點。',
+        missingIndex: 0,
+        strokeNames: ['橫', '橫', '撇', '捺'],
+        strokes: [
+          { t: 'heng', p: [[27, 24], [50, 23], [73, 22]] },
+          { t: 'heng', p: [[18, 46], [50, 45], [82, 44]] },
+          { t: 'pie',  p: [[50, 24], [48, 45], [42, 62], [30, 76], [16, 85]] },
+          { t: 'na',   p: [[50, 46], [58, 62], [70, 75], [86, 85]] }
+        ],
+        svg: `
+          <svg viewBox="0 0 400 300" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="300" fill="#fff6e6"/>
+            <path d="M90,150 C90,78 215,58 290,98 C338,124 345,190 285,222 C240,245 202,222 195,198 C190,180 155,190 140,208 C115,232 90,200 90,150 Z" fill="#e9c496" stroke="#b07d4f" stroke-width="6"/>
+            <ellipse cx="145" cy="182" rx="16" ry="12" fill="#fff6e6" stroke="#b07d4f" stroke-width="4"/>
+            <circle cx="150" cy="118" r="18" fill="#ef476f"/>
+            <circle cx="205" cy="96" r="18" fill="#ffd166"/>
+            <circle cx="262" cy="115" r="18" fill="#06d6a0"/>
+            <circle cx="288" cy="162" r="18" fill="#118ab2"/>
+            <circle cx="242" cy="198" r="17" fill="#8338ec"/>
+            <g transform="translate(220, 145) rotate(-32)">
+              <rect x="-8" y="-85" width="16" height="90" rx="8" fill="#4f6d7a"/>
+              <rect x="-8" y="-92" width="16" height="16" fill="#d9d9d9"/>
+              <path d="M-8,-92 Q0,-122 8,-92 Z" fill="#ef476f"/>
+            </g>
+            <text x="52" y="75" font-size="34">✨</text>
+            <text x="325" y="78" font-size="30">🎨</text>
+          </svg>`
+      },
+      {
+        char: '千', word: '五千枚貝殼', strokeLabel: '豎', sticker: '🐚',
+        sentence: '貝殼館展出了約五千枚的貝殼。',
+        instruction: '請幫「千」字補上中間的直線',
+        speakIntro: '千，五千枚貝殼。請幫千字補上中間的直線，由綠點畫去紅點。',
+        missingIndex: 2,
+        strokeNames: ['撇', '橫', '豎'],
+        strokes: [
+          { t: 'pie',  p: [[70, 16], [50, 23], [28, 28]] },
+          { t: 'heng', p: [[16, 50], [50, 49], [84, 48]] },
+          { t: 'shu',  p: [[50, 24], [50, 56], [50, 88]] }
+        ],
+        svg: `
+          <svg viewBox="0 0 400 300" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="300" fill="#e6f5fa"/>
+            <path d="M0,220 Q60,195 120,220 T240,220 T360,220 T420,220 L420,300 L0,300 Z" fill="#6ab7d6"/>
+            <path d="M0,248 Q60,225 120,248 T240,248 T360,248 T420,248 L420,300 L0,300 Z" fill="#3b94ba"/>
+            <g transform="translate(200, 150)">
+              <path d="M-86,18 C-98,-46 -52,-90 0,-90 C52,-90 98,-46 86,18 L34,54 L-34,54 Z" fill="#ffd6a5" stroke="#d98a5f" stroke-width="5"/>
+              <path d="M-34,54 L-62,-28 M-20,54 L-30,-74 M0,54 L0,-86 M20,54 L30,-74 M34,54 L62,-28" stroke="#d98a5f" stroke-width="4" stroke-linecap="round"/>
+              <rect x="-36" y="50" width="72" height="18" rx="8" fill="#f7b267" stroke="#d98a5f" stroke-width="4"/>
+            </g>
+            <circle cx="80" cy="100" r="14" fill="#ffffff" opacity="0.7"/>
+            <circle cx="325" cy="85" r="10" fill="#ffffff" opacity="0.7"/>
+            <circle cx="315" cy="128" r="16" fill="#ffffff" opacity="0.55"/>
+            <g transform="translate(76, 200) scale(0.45)">
+              <path d="M-60,10 C-68,-36 -36,-66 0,-66 C36,-66 68,-36 60,10 L24,36 L-24,36 Z" fill="#ffccd5" stroke="#d66d81" stroke-width="5"/>
+            </g>
+            <g transform="translate(328, 198) scale(0.45)">
+              <path d="M-60,10 C-68,-36 -36,-66 0,-66 C36,-66 68,-36 60,10 L24,36 L-24,36 Z" fill="#cdeac0" stroke="#6a994e" stroke-width="5"/>
+            </g>
+          </svg>`
+      },
+      {
+        char: '木', word: '標本林', strokeLabel: '捺', sticker: '🌲',
+        sentence: '自然教育中心裏面有美麗的標本林。',
+        instruction: '請幫「木」字補上右邊的捺',
+        speakIntro: '木，標本林。請幫木字補上右邊斜斜的捺，由綠點畫去紅點。',
+        missingIndex: 3,
+        strokeNames: ['橫', '豎', '撇', '捺'],
+        strokes: MU_STROKES,
+        svg: `
+          <svg viewBox="0 0 400 300" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="300" fill="#ebf5e8"/>
+            <rect x="0" y="218" width="400" height="82" fill="#81b86d"/>
+            <g transform="translate(92, 160)">
+              <rect x="-10" y="10" width="20" height="65" rx="6" fill="#8d5b3c"/>
+              <circle cx="0" cy="-22" r="42" fill="#4f9d57"/>
+              <circle cx="-22" cy="-6" r="24" fill="#63b56b"/>
+              <circle cx="24" cy="-10" r="24" fill="#3e8746"/>
+            </g>
+            <g transform="translate(200, 145)">
+              <rect x="-14" y="18" width="28" height="82" rx="8" fill="#7a4e32"/>
+              <circle cx="0" cy="-28" r="56" fill="#3c8a47"/>
+              <circle cx="-30" cy="-8" r="32" fill="#52a85d"/>
+              <circle cx="30" cy="-10" r="32" fill="#31753b"/>
+              <circle cx="0" cy="-58" r="30" fill="#60b86b"/>
+            </g>
+            <g transform="translate(308, 165)">
+              <rect x="-10" y="10" width="20" height="60" rx="6" fill="#8d5b3c"/>
+              <circle cx="0" cy="-20" r="38" fill="#53a35b"/>
+              <circle cx="-18" cy="-4" r="22" fill="#68ba70"/>
+              <circle cx="20" cy="-8" r="22" fill="#408a48"/>
+            </g>
+            <circle cx="52" cy="54" r="22" fill="#ffe066"/>
+          </svg>`
+      },
+      {
+        char: '本', word: '標本', strokeLabel: '橫', sticker: '🦋',
+        sentence: '中心裏面有很多動植物標本。',
+        instruction: '請幫「本」字補上下面的短橫線',
+        speakIntro: '本，標本。木字加一橫，就變成本字。請補上下面的短橫線，由綠點畫去紅點。',
+        missingIndex: 4,
+        strokeNames: ['橫', '豎', '撇', '捺', '橫'],
+        strokes: MU_STROKES.concat([{ t: 'heng', p: [[36, 68], [50, 67.5], [64, 67]] }]),
+        svg: `
+          <svg viewBox="0 0 400 300" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="300" fill="#f3efe2"/>
+            <rect x="60" y="45" width="130" height="170" rx="10" fill="#fffdf7" stroke="#9c6b43" stroke-width="8"/>
+            <path d="M125,185 C85,150 90,95 125,70 C160,95 165,150 125,185 Z" fill="#6dbb78" stroke="#3f874b" stroke-width="3"/>
+            <path d="M125,198 L125,82 M125,110 L106,96 M125,130 L147,113 M125,150 L104,136 M125,166 L145,151" stroke="#3f874b" stroke-width="3" stroke-linecap="round" fill="none"/>
+            <rect x="215" y="65" width="130" height="130" rx="10" fill="#fffdf7" stroke="#9c6b43" stroke-width="8"/>
+            <g transform="translate(280,130)">
+              <ellipse cx="-22" cy="-12" rx="22" ry="16" fill="#f4a261" transform="rotate(-20)"/>
+              <ellipse cx="22" cy="-12" rx="22" ry="16" fill="#f4a261" transform="rotate(20)"/>
+              <ellipse cx="-16" cy="16" rx="15" ry="12" fill="#e9c46a" transform="rotate(20)"/>
+              <ellipse cx="16" cy="16" rx="15" ry="12" fill="#e9c46a" transform="rotate(-20)"/>
+              <rect x="-3" y="-24" width="6" height="48" rx="3" fill="#4a3728"/>
+            </g>
+            <rect x="150" y="235" width="100" height="36" rx="8" fill="#f7e2b2" stroke="#8b5e3c" stroke-width="3"/>
+            <text x="200" y="260" text-anchor="middle" font-size="20" font-weight="bold" fill="#4f3620">標本</text>
+          </svg>`
+      },
+      {
+        char: '中', word: '中心', strokeLabel: '豎', sticker: '🏡',
+        sentence: '我們今天參觀自然教育中心。',
+        instruction: '請幫「中」字補上中間的長直線',
+        speakIntro: '中，中心。請幫中字補上中間長長的直線，由綠點畫去紅點。',
+        missingIndex: 3,
+        strokeNames: ['豎', '橫折', '橫', '豎'],
+        strokes: [
+          { t: 'shu',  p: [[24, 32], [25, 48], [26, 64]] },
+          { t: 'zhe',  p: [[24, 33], [76, 32], [74, 64]] },
+          { t: 'heng', p: [[26, 62], [50, 62], [74, 62]] },
+          { t: 'shu',  p: [[50, 10], [50, 50], [50, 90]] }
+        ],
+        svg: `
+          <svg viewBox="0 0 400 300" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="300" fill="#e3f4fb"/>
+            <circle cx="340" cy="55" r="28" fill="#ffd95c"/>
+            <ellipse cx="80" cy="60" rx="34" ry="16" fill="#ffffff" opacity="0.9"/>
+            <rect x="0" y="225" width="400" height="75" fill="#9ccf8f"/>
+            <path d="M180,300 L190,230 L210,230 L220,300 Z" fill="#e8d9b5"/>
+            <rect x="110" y="122" width="180" height="108" rx="6" fill="#fff3d6" stroke="#b07d4f" stroke-width="4"/>
+            <path d="M95,125 L200,60 L305,125 Z" fill="#d9774f" stroke="#a8502f" stroke-width="4" stroke-linejoin="round"/>
+            <rect x="150" y="98" width="100" height="24" rx="6" fill="#3f874b"/>
+            <text x="200" y="115" text-anchor="middle" font-size="14" font-weight="bold" fill="#ffffff">自然教育中心</text>
+            <rect x="180" y="172" width="40" height="58" rx="4" fill="#8b5e3c"/>
+            <circle cx="212" cy="203" r="3" fill="#ffd95c"/>
+            <rect x="128" y="146" width="34" height="30" rx="4" fill="#a9dcf2" stroke="#b07d4f" stroke-width="3"/>
+            <rect x="238" y="146" width="34" height="30" rx="4" fill="#a9dcf2" stroke="#b07d4f" stroke-width="3"/>
+            <g transform="translate(55, 190)">
+              <rect x="-7" y="5" width="14" height="42" rx="5" fill="#8d5b3c"/>
+              <circle cx="0" cy="-12" r="28" fill="#4f9d57"/>
+            </g>
+            <g transform="translate(345, 190)">
+              <rect x="-7" y="5" width="14" height="42" rx="5" fill="#8d5b3c"/>
+              <circle cx="0" cy="-12" r="28" fill="#3e8746"/>
+            </g>
+          </svg>`
+      },
+      {
+        char: '五', word: '五千', strokeLabel: '橫', sticker: '🖐️',
+        sentence: '貝殼館展出了約五千枚的貝殼。',
+        instruction: '請幫「五」字補上最下面的長橫線',
+        speakIntro: '五，五千。請幫五字補上最下面長長的橫線，由綠點畫去紅點。',
+        missingIndex: 3,
+        strokeNames: ['橫', '豎', '橫折', '橫'],
+        strokes: [
+          { t: 'heng', p: [[26, 20], [50, 19], [74, 18]] },
+          { t: 'shu',  p: [[47, 20], [44, 48], [38, 80]] },
+          { t: 'zhe',  p: [[26, 48], [70, 47], [67, 80]] },
+          { t: 'heng', p: [[14, 81], [50, 80], [86, 79]] }
+        ],
+        svg: `
+          <svg viewBox="0 0 400 300" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="300" fill="#e6f5fa"/>
+            <path d="M0,150 Q60,130 120,150 T240,150 T360,150 T420,150 L420,300 L0,300 Z" fill="#9fd4e8"/>
+            <rect x="0" y="200" width="400" height="100" fill="#f6e3b4"/>
+            ${[['#ffd6a5', '#d98a5f'], ['#ffccd5', '#d66d81'], ['#cdeac0', '#6a994e'], ['#d7c9f2', '#8566c4'], ['#bfe3f5', '#4a8fb5']]
+              .map((c, i) => `
+                <g transform="translate(${60 + i * 70}, 195) scale(0.5)">
+                  <path d="M-60,10 C-68,-36 -36,-66 0,-66 C36,-66 68,-36 60,10 L24,36 L-24,36 Z" fill="${c[0]}" stroke="${c[1]}" stroke-width="6"/>
+                  <path d="M-24,36 L-40,-20 M0,36 L0,-62 M24,36 L40,-20" stroke="${c[1]}" stroke-width="5" stroke-linecap="round"/>
+                </g>
+                <circle cx="${60 + i * 70}" cy="250" r="15" fill="#ffffff" stroke="${c[1]}" stroke-width="3"/>
+                <text x="${60 + i * 70}" y="257" text-anchor="middle" font-size="19" font-weight="bold" fill="#4f3620">${i + 1}</text>
+              `).join('')}
+            <text x="200" y="70" text-anchor="middle" font-size="40">🐚</text>
+          </svg>`
+      }
+    ];
+
+    /* =========================================================
+     * 2. 狀態與 DOM
+     * ========================================================= */
+    let currentLevelIndex = 0;
+    const completedLevels = new Set();
+    let isLevelCompleted = false;
+    let isDrawing = false;
+    let activePointerId = null;
+    let userPoints = [];
+    let progressRatio = 0;
+    let animId = null;
+    let audioCtx = null;
+    let charData = null;          // 目前關卡的字形資料
+    let difficulty = 'easy';
+    let cw = 300;                 // 畫布 CSS 寬度
+    let dpr = 1;
+
+    const $ = id => document.getElementById(id);
+    const canvas = $('writing-canvas');
+    const ctx = canvas.getContext('2d');
+    const canvasContainer = $('canvas-container');
+    const tilesEl = $('tiles');
+    const progressLabelEl = $('progress-label');
+    const levelBadgeEl = $('level-badge');
+    const strokeNameBadgeEl = $('stroke-name-badge');
+    const illustrationBoxEl = $('illustration-box');
+    const wordTitleEl = $('word-title');
+    const lessonSentenceEl = $('lesson-sentence');
+    const instructionTextEl = $('instruction-text');
+    const stickerShelfEl = $('sticker-shelf');
+    const successBannerEl = $('success-banner');
+    const successTextEl = $('success-text');
+    const feedbackToastEl = $('feedback-toast');
+    const finishModalEl = $('finish-modal');
+    const btnSpeak = $('btn-speak');
+    const btnHint = $('btn-hint');
+    const btnDemo = $('btn-demo');
+    const btnClear = $('btn-clear');
+    const btnNext = $('btn-next');
+    const btnRestart = $('btn-restart');
+
+    /* =========================================================
+     * 3. 音效（Web Audio 合成）
+     * ========================================================= */
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, startOffset, duration, type = 'sine', volume = 0.16) {
+      try {
+        ensureAudioContext();
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const t0 = audioCtx.currentTime + startOffset;
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.exponentialRampToValueAtTime(volume, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t0);
+        osc.stop(t0 + duration + 0.05);
+      } catch (e) { /* 忽略音效異常 */ }
+    }
+    function playChime() {
+      playTone(587.33, 0, 0.18, 'triangle', 0.14);
+      playTone(880.0, 0.09, 0.25, 'triangle', 0.14);
+    }
+    function playGentleBump() { playTone(260, 0, 0.14, 'sine', 0.09); }
+    function playSuccessFanfare() {
+      playTone(523.25, 0.0, 0.18, 'triangle', 0.16);
+      playTone(659.25, 0.11, 0.18, 'triangle', 0.16);
+      playTone(783.99, 0.22, 0.2, 'triangle', 0.16);
+      playTone(1046.5, 0.34, 0.42, 'triangle', 0.18);
+    }
+
+    /* =========================================================
+     * 4. 語音朗讀（廣東話優先）
+     * ========================================================= */
+    function speakText(text) {
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        const voices = window.speechSynthesis.getVoices();
+        const has = (v, key) => v.lang && v.lang.toLowerCase().includes(key);
+        const voice =
+          voices.find(v => has(v, 'zh-hk')) || voices.find(v => has(v, 'yue')) ||
+          voices.find(v => has(v, 'zh-tw')) || voices.find(v => has(v, 'zh'));
+        if (voice) { utter.voice = voice; utter.lang = voice.lang; }
+        else { utter.lang = 'zh-HK'; }
+        utter.rate = 0.85;
+        utter.pitch = 1.05;
+        btnSpeak.classList.add('speaking-pulse');
+        utter.onend = () => btnSpeak.classList.remove('speaking-pulse');
+        utter.onerror = () => btnSpeak.classList.remove('speaking-pulse');
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        btnSpeak.classList.remove('speaking-pulse');
+      }
+    }
+
+    /* =========================================================
+     * 5. 字形資料：優先載入真正楷書筆畫，失敗則用後備毛筆筆畫
+     * ========================================================= */
+    const expand = v => 50 + (v - 50) * 1.12;   // 後備字形略為放大以填滿米字格
+
+    function resample(pts, n) {
+      const L = [0];
+      for (let i = 1; i < pts.length; i++) {
+        L.push(L[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+      }
+      const total = L[L.length - 1];
+      if (!total) return [pts[0], pts[0]];
+      const out = [];
+      let seg = 0;
+      for (let k = 0; k < n; k++) {
+        const d = (total * k) / (n - 1);
+        while (seg < pts.length - 2 && L[seg + 1] < d) seg++;
+        const segLen = L[seg + 1] - L[seg] || 1;
+        const t = Math.min(1, Math.max(0, (d - L[seg]) / segLen));
+        out.push({
+          x: pts[seg].x + (pts[seg + 1].x - pts[seg].x) * t,
+          y: pts[seg].y + (pts[seg + 1].y - pts[seg].y) * t
+        });
+      }
+      return out;
+    }
+
+    function buildFromHanzi(json) {
+      return {
+        source: 'hanzi',
+        strokes: json.strokes.map((d, i) => ({
+          path: new Path2D(d),
+          space: 1024,
+          median: json.medians[i].map(([x, y]) => ({ x: (x / 1024) * 100, y: ((900 - y) / 1024) * 100 }))
+        }))
+      };
+    }
+
+    // 後備：按筆畫種類改變粗幼，模擬毛筆筆鋒
+    const PROFILE = {
+      heng: t => 0.82 + 0.3 * Math.pow(Math.abs(2 * t - 1), 2),
+      shu:  t => 1.05 - 0.2 * t,
+      pie:  t => Math.max(0.18, 1.12 - 0.95 * t),
+      na:   t => (t < 0.78 ? 0.42 + (t / 0.78) * 0.9 : Math.max(0.2, 1.32 - ((t - 0.78) / 0.22) * 1.1)),
+      zhe:  () => 0.92
+    };
+    const BASE_HW = 4.2;
+
+    function smoothPts(pts, type) {
+      if (type === 'zhe' || pts.length < 3) {
+        const out = [];
+        for (let i = 0; i < pts.length - 1; i++) {
+          for (let s = 0; s < 12; s++) {
+            const t = s / 12;
+            out.push({ x: pts[i].x + (pts[i + 1].x - pts[i].x) * t, y: pts[i].y + (pts[i + 1].y - pts[i].y) * t });
+          }
+        }
+        out.push(pts[pts.length - 1]);
+        return out;
+      }
+      const cr = (a, b, c, d, t) =>
+        0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
+      const out = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+        for (let s = 0; s < 10; s++) {
+          const t = s / 10;
+          out.push({ x: cr(p0.x, p1.x, p2.x, p3.x, t), y: cr(p0.y, p1.y, p2.y, p3.y, t) });
+        }
+      }
+      out.push(pts[pts.length - 1]);
+      return out;
+    }
+
+    function buildBrushStroke(def) {
+      const raw = def.p.map(([x, y]) => ({ x: expand(x), y: expand(y) }));
+      const sm = smoothPts(raw, def.t);
+      const n = sm.length;
+      const L = [0];
+      for (let i = 1; i < n; i++) L.push(L[i - 1] + Math.hypot(sm[i].x - sm[i - 1].x, sm[i].y - sm[i - 1].y));
+      const total = L[n - 1] || 1;
+      const prof = PROFILE[def.t] || PROFILE.zhe;
+      const left = [], right = [], hws = [];
+      for (let i = 0; i < n; i++) {
+        const a = sm[Math.max(0, i - 1)], b = sm[Math.min(n - 1, i + 1)];
+        let dx = b.x - a.x, dy = b.y - a.y;
+        const len = Math.hypot(dx, dy) || 1;
+        dx /= len; dy /= len;
+        const hw = BASE_HW * prof(L[i] / total);
+        hws.push(hw);
+        left.push({ x: sm[i].x - dy * hw, y: sm[i].y + dx * hw });
+        right.push({ x: sm[i].x + dy * hw, y: sm[i].y - dx * hw });
+      }
+      let poly = left.concat(right.reverse());
+      let area = 0;
+      for (let i = 0; i < poly.length; i++) {
+        const p = poly[i], q = poly[(i + 1) % poly.length];
+        area += p.x * q.y - q.x * p.y;
+      }
+      if (area < 0) poly.reverse();   // 統一為順時針，與圓形筆頭方向一致
+
+      const path = new Path2D();
+      path.moveTo(poly[0].x, poly[0].y);
+      for (let i = 1; i < poly.length; i++) path.lineTo(poly[i].x, poly[i].y);
+      path.closePath();
+      const cap = (c, r) => { path.moveTo(c.x + r, c.y); path.arc(c.x, c.y, r, 0, Math.PI * 2); path.closePath(); };
+      cap(sm[0], hws[0]);
+      cap(sm[n - 1], hws[n - 1]);
+      if (def.t === 'zhe') raw.slice(1, -1).forEach(c => cap(c, BASE_HW * 0.95));
+
+      return { path, space: 100, median: resample(sm, 14) };
+    }
+
+    function buildFallback(level) {
+      return { source: 'fallback', strokes: level.strokes.map(buildBrushStroke) };
+    }
+
+    const charCache = new Map();
+    function loadCharData(level) {
+      if (charCache.has(level.char)) return charCache.get(level.char);
+      const promise = (async () => {
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 5000);
+          const res = await fetch(HANZI_DATA_URL(level.char), { signal: ctrl.signal });
+          clearTimeout(timer);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const json = await res.json();
+          if (!json.strokes || !json.medians || json.strokes.length !== level.strokes.length) {
+            throw new Error('筆畫數目不符');
+          }
+          const data = buildFromHanzi(json);
+          // 安全檢查：確認要補的那一筆位置與預期相符
+          const md = data.strokes[level.missingIndex].median;
+          const fb = level.strokes[level.missingIndex].p;
+          const far = (m, f) => Math.hypot(m.x - expand(f[0]), m.y - expand(f[1])) > 30;
+          if (far(md[0], fb[0]) || far(md[md.length - 1], fb[fb.length - 1])) {
+            throw new Error('筆順位置不符');
+          }
+          return data;
+        } catch (e) {
+          console.warn(`「${level.char}」改用內置字形：`, e.message || e);
+          return buildFallback(level);
+        }
+      })();
+      charCache.set(level.char, promise);
+      return promise;
+    }
+
+    /* =========================================================
+     * 6. 畫布繪製
+     * ========================================================= */
+    function geom() {
+      const pad = cw * 0.07;
+      return { pad, inner: cw - pad * 2 };
+    }
+
+    function toCanvasPt(n) {
+      const { pad, inner } = geom();
+      return { x: pad + (n.x / 100) * inner, y: pad + (n.y / 100) * inner };
+    }
+
+    function resizeCanvas() {
+      dpr = window.devicePixelRatio || 1;
+      cw = canvas.clientWidth || 300;
+      const chh = canvas.clientHeight || cw;
+      canvas.width = Math.max(1, Math.round(cw * dpr));
+      canvas.height = Math.max(1, Math.round(chh * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!animId) drawScene();
+    }
+
+    function applyStrokeTransform(stroke) {
+      const { pad, inner } = geom();
+      ctx.translate(pad, pad);
+      if (stroke.space === 1024) {
+        const k = inner / 1024;
+        ctx.scale(k, k);
+        ctx.translate(0, 900);
+        ctx.scale(1, -1);
+      } else {
+        const k = inner / 100;
+        ctx.scale(k, k);
+      }
+    }
+
+    function fillStroke(stroke, color) {
+      ctx.save();
+      applyStrokeTransform(stroke);
+      ctx.fillStyle = color;
+      ctx.fill(stroke.path);
+      ctx.restore();
+    }
+
+    // 沿筆順方向只填滿筆畫的一部分（p：0~1）
+    function fillStrokePartial(stroke, p, color) {
+      if (p >= 1) { fillStroke(stroke, color); return; }
+      const pts = resample(stroke.median, 48).map(toCanvasPt);
+      const count = Math.max(2, Math.ceil(p * pts.length));
+      const { inner } = geom();
+      ctx.save();
+      applyStrokeTransform(stroke);
+      ctx.clip(stroke.path);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.beginPath();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = inner * 0.24;
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < count; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawGrid() {
+      const w = cw, h = cw;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#fffdf7';
+      ctx.fillRect(0, 0, w, h);
+      ctx.save();
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 8]);
+      ctx.strokeStyle = '#cfe0ea';
+      ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h); ctx.stroke();
+      ctx.strokeStyle = '#e0ebf1';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(w, h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(w, 0); ctx.lineTo(0, h); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawDashedGuide(median) {
+      const pts = resample(median, 40).map(toCanvasPt);
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#8fa9bb';
+      ctx.lineWidth = Math.max(2.5, cw * 0.009);
+      ctx.setLineDash([cw * 0.02, cw * 0.024]);
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+      // 中段方向箭嘴
+      const i = Math.floor(pts.length / 2);
+      const ang = Math.atan2(pts[i + 2].y - pts[i - 2].y, pts[i + 2].x - pts[i - 2].x);
+      const s = cw * 0.032;
+      ctx.setLineDash([]);
+      ctx.translate(pts[i].x, pts[i].y);
+      ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.moveTo(s, 0);
+      ctx.lineTo(-s * 0.7, -s * 0.8);
+      ctx.lineTo(-s * 0.7, s * 0.8);
+      ctx.closePath();
+      ctx.fillStyle = '#6f8ea3';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawGuideDots(median) {
+      const r = Math.max(11, cw * 0.036);
+      const start = toCanvasPt(median[0]);
+      const end = toCanvasPt(median[median.length - 1]);
+      const dot = (p, color) => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+      };
+      ctx.save();
+      dot(end, '#ef4444');
+      dot(start, '#22c55e');
+      ctx.restore();
+    }
+
+    function drawPill(text) {
+      const fs = Math.max(14, cw * 0.048);
+      ctx.save();
+      ctx.font = `900 ${fs}px "Noto Sans TC", sans-serif`;
+      const tw = ctx.measureText(text).width;
+      const x = cw * 0.04, y = cw * 0.04, h = fs * 1.8, w = tw + fs * 1.4, r = h / 2;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.arc(x + w - r, y + r, r, -Math.PI / 2, Math.PI / 2);
+      ctx.lineTo(x + r, y + h);
+      ctx.arc(x + r, y + r, r, Math.PI / 2, Math.PI * 1.5);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(127, 95, 192, 0.92)';
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x + fs * 0.7, y + h / 2 + 1);
+      ctx.restore();
+    }
+
+    function drawScene(o = {}) {
+      const level = LEVELS[currentLevelIndex];
+      drawGrid();
+
+      if (!charData) {
+        ctx.save();
+        ctx.fillStyle = '#9fb4c2';
+        ctx.font = `700 ${Math.max(16, cw * 0.06)}px "Noto Sans TC", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('載入中…', cw / 2, cw / 2);
+        ctx.restore();
+        return;
+      }
+
+      const strokes = charData.strokes;
+      const m = level.missingIndex;
+      const target = strokes[m];
+
+      // 筆順示範模式
+      if (o.demo) {
+        strokes.forEach((s, k) => fillStroke(s, k < o.demo.index ? INK : GHOST));
+        fillStrokePartial(strokes[o.demo.index], o.demo.p, ORANGE);
+        drawPill(`第 ${o.demo.index + 1} 畫：${level.strokeNames[o.demo.index]}`);
+        return;
+      }
+
+      // 已有筆畫
+      strokes.forEach((s, k) => { if (k !== m) fillStroke(s, INK); });
+
+      if (isLevelCompleted) {
+        if (o.completeP != null && o.completeP < 1) {
+          fillStroke(target, GHOST);
+          fillStrokePartial(target, o.completeP, GREEN);
+        } else {
+          fillStroke(target, GREEN);
+        }
+        return;
+      }
+
+      // 未完成：描紅提示
+      const d = DIFFS[difficulty];
+      if (d.ghost) fillStroke(target, GHOST);
+      if (o.hintP != null) fillStrokePartial(target, o.hintP, 'rgba(251, 191, 36, 0.6)');
+      if (d.dash) drawDashedGuide(target.median);
+      drawGuideDots(target.median);
+
+      // 學生筆跡
+      if (userPoints.length > 1) {
+        const { inner } = geom();
+        ctx.save();
+        ctx.beginPath();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(42, 157, 143, 0.78)';
+        ctx.lineWidth = inner * 0.062;
+        ctx.moveTo(userPoints[0].x, userPoints[0].y);
+        for (let i = 1; i < userPoints.length; i++) ctx.lineTo(userPoints[i].x, userPoints[i].y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 提示：黃色波波＋手指
+      if (o.hintPt) {
+        const pt = toCanvasPt(o.hintPt);
+        const r = Math.max(13, cw * 0.045);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.font = `${r * 2.2}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText('👆', pt.x + r * 0.3, pt.y + r * 0.2);
+        ctx.restore();
+      }
+    }
+
+    /* =========================================================
+     * 7. 書寫判定（寬容，但要順住筆順方向）
+     * ========================================================= */
+    function getPointerPos(evt) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: evt.clientX - rect.left, y: evt.clientY - rect.top };
+    }
+
+    function checkProgress(pos) {
+      const level = LEVELS[currentLevelIndex];
+      const median = charData.strokes[level.missingIndex].median;
+      const pts = resample(median, 48).map(toCanvasPt);
+      const n = pts.length;
+      const tol = Math.max(30, cw * DIFFS[difficulty].tol);
+
+      // 只在「目前進度之前＋前面一小段」範圍內搜尋，確保由起筆順住畫到收筆
+      const cur = Math.round(progressRatio * (n - 1));
+      const maxIdx = Math.min(n - 1, cur + Math.ceil(n * 0.35));
+      let best = -1, minDist = Infinity;
+      for (let i = 0; i <= maxIdx; i++) {
+        const dist = Math.hypot(pos.x - pts[i].x, pos.y - pts[i].y);
+        if (dist < minDist) { minDist = dist; best = i; }
+      }
+      if (best >= 0 && minDist <= tol) {
+        const ratio = best / (n - 1);
+        if (ratio > progressRatio) progressRatio = ratio;
+      }
+    }
+
+    function handleStart(evt) {
+      if (!charData) return;
+      evt.preventDefault();
+      ensureAudioContext();
+      if (isLevelCompleted) {
+        showToast('呢個字完成啦！撳「下一字」繼續 ➡️');
+        return;
+      }
+      if (activePointerId !== null) return;   // 只追蹤第一隻手指，避免手掌誤觸
+      activePointerId = evt.pointerId;
+      try { canvas.setPointerCapture(evt.pointerId); } catch (e) {}
+      stopAnim();
+      isDrawing = true;
+      userPoints = [];
+      progressRatio = 0;
+      const pos = getPointerPos(evt);
+      userPoints.push(pos);
+      checkProgress(pos);
+      drawScene();
+    }
+
+    function handleMove(evt) {
+      if (!isDrawing || isLevelCompleted || evt.pointerId !== activePointerId) return;
+      evt.preventDefault();
+      const pos = getPointerPos(evt);
+      userPoints.push(pos);
+      checkProgress(pos);
+      drawScene();
+      if (progressRatio >= Math.min(0.96, DIFFS[difficulty].pass + 0.1)) completeLevel();
+    }
+
+    function handleEnd(evt) {
+      if (evt.pointerId !== activePointerId) return;
+      activePointerId = null;
+      if (!isDrawing || isLevelCompleted) { isDrawing = false; return; }
+      isDrawing = false;
+
+      if (progressRatio >= DIFFS[difficulty].pass) {
+        completeLevel();
+      } else if (userPoints.length > 4) {
+        playGentleBump();
+        showToast(progressRatio < 0.15 ? '由綠點開始，畫去紅點呀！' : '差少少！再畫長啲去紅點！');
+        setTimeout(() => {
+          if (!isDrawing && !isLevelCompleted) { userPoints = []; if (!animId) drawScene(); }
+        }, 700);
+      }
+    }
+
+    canvas.addEventListener('pointerdown', handleStart);
+    canvas.addEventListener('pointermove', handleMove);
+    canvas.addEventListener('pointerup', handleEnd);
+    canvas.addEventListener('pointercancel', handleEnd);
+
+    /* =========================================================
+     * 8. 動畫：完成、提示、筆順示範
+     * ========================================================= */
+    function stopAnim() {
+      if (animId) cancelAnimationFrame(animId);
+      animId = null;
+    }
+
+    function runAnim(duration, onFrame, onDone) {
+      stopAnim();
+      let start = null;
+      const step = ts => {
+        if (start === null) start = ts;
+        const el = ts - start;
+        if (el >= duration) {
+          animId = null;
+          if (onDone) onDone();
+          drawScene();
+          return;
+        }
+        onFrame(el);
+        animId = requestAnimationFrame(step);
+      };
+      animId = requestAnimationFrame(step);
+    }
+
+    function completeLevel() {
+      if (isLevelCompleted) return;
+      isLevelCompleted = true;
+      isDrawing = false;
+      userPoints = [];
+      completedLevels.add(currentLevelIndex);
+
+      const level = LEVELS[currentLevelIndex];
+      const praise = PRAISES[Math.floor(Math.random() * PRAISES.length)];
+      successTextEl.textContent = `🌟 ${praise}！完成啦！ 🌟`;
+      successBannerEl.classList.remove('hidden');
+      btnNext.classList.add('next-glow');
+      renderTiles(currentLevelIndex);
+      renderStickers(currentLevelIndex);
+      playSuccessFanfare();
+      spawnConfetti();
+      speakText(`${praise}！${level.char}字完成啦！`);
+
+      runAnim(450, el => drawScene({ completeP: el / 450 }));
+
+      if (completedLevels.size === LEVELS.length) {
+        setTimeout(showFinishModal, 1800);
+      }
+    }
+
+    function playHintAnimation() {
+      if (!charData) return;
+      if (isLevelCompleted) { showToast('呢個字已經完成啦！'); return; }
+      playChime();
+      showToast('跟住黃色波波，由綠點畫去紅點！');
+      const level = LEVELS[currentLevelIndex];
+      const pts = resample(charData.strokes[level.missingIndex].median, 60);
+      const duration = 1700;
+      runAnim(duration, el => {
+        const t = el / duration;
+        const idx = Math.min(pts.length - 1, Math.floor(t * (pts.length - 1)));
+        drawScene({ hintPt: pts[idx], hintP: t });
+      });
+    }
+
+    function playDemoAnimation() {
+      if (!charData) return;
+      const level = LEVELS[currentLevelIndex];
+      const n = charData.strokes.length;
+      const per = 750, gap = 380;
+      userPoints = [];
+      speakText(`${level.char}字，有${n}畫。`);
+      runAnim(n * (per + gap), el => {
+        const i = Math.min(n - 1, Math.floor(el / (per + gap)));
+        const p = Math.min(1, (el - i * (per + gap)) / per);
+        drawScene({ demo: { index: i, p } });
+      });
+    }
+
+    function spawnConfetti() {
+      const emojis = ['⭐', '🌟', '✨', '🎉', '🌿'];
+      const rect = canvasContainer.getBoundingClientRect();
+      for (let i = 0; i < 12; i++) {
+        const el = document.createElement('div');
+        el.className = 'confetti-piece';
+        el.textContent = emojis[i % emojis.length];
+        el.style.left = `${rect.left + rect.width * (0.15 + Math.random() * 0.7)}px`;
+        el.style.top = `${rect.top + rect.height * (0.3 + Math.random() * 0.4)}px`;
+        el.style.animationDelay = `${Math.random() * 0.25}s`;
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 1500);
+      }
+    }
+
+    function showToast(msg) {
+      feedbackToastEl.textContent = msg;
+      feedbackToastEl.classList.remove('-translate-y-24', 'opacity-0');
+      feedbackToastEl.classList.add('translate-y-0', 'opacity-100');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        feedbackToastEl.classList.add('-translate-y-24', 'opacity-0');
+        feedbackToastEl.classList.remove('translate-y-0', 'opacity-100');
+      }, 2200);
+    }
+
+    /* =========================================================
+     * 9. 介面更新
+     * ========================================================= */
+    function highlight(text, ch) {
+      return text.split(ch).join(`<span class="hl-char">${ch}</span>`);
+    }
+
+    function renderTiles(justDone = -1) {
+      tilesEl.innerHTML = '';
+      LEVELS.forEach((lv, idx) => {
+        const done = completedLevels.has(idx);
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'tile kai' + (done ? ' tile-done' : '') + (idx === currentLevelIndex ? ' tile-current' : '');
+        b.setAttribute('aria-label', `第 ${idx + 1} 關：${lv.char}`);
+        b.innerHTML = lv.char + (done ? `<span class="tile-star ${idx === justDone ? 'star-pop' : ''}">⭐</span>` : '');
+        b.addEventListener('click', () => { ensureAudioContext(); loadLevel(idx, true); });
+        tilesEl.appendChild(b);
+      });
+      progressLabelEl.textContent = `完成進度：${completedLevels.size} / ${LEVELS.length}`;
+    }
+
+    function renderStickers(justDone = -1) {
+      stickerShelfEl.innerHTML = '';
+      LEVELS.forEach((lv, idx) => {
+        const got = completedLevels.has(idx);
+        const s = document.createElement('span');
+        s.className = 'sticker ' + (got ? 'sticker-got' : 'sticker-lock') + (idx === justDone ? ' star-pop' : '');
+        s.textContent = got ? lv.sticker : '❔';
+        s.title = lv.char;
+        stickerShelfEl.appendChild(s);
+      });
+    }
+
+    function renderDifficulty() {
+      document.querySelectorAll('#difficulty-seg .seg-btn').forEach(b => {
+        b.classList.toggle('seg-active', b.dataset.diff === difficulty);
+      });
+    }
+
+    function showFinishModal() {
+      $('finish-title').textContent = `好叻呀，${STUDENT_NAME}！`;
+      $('finish-text').innerHTML =
+        `你成功完成咗《參觀自然教育中心》<br />全部 ${LEVELS.length} 個字嘅補筆畫練習，<br />仲儲齊晒所有貼紙添！`;
+      $('finish-stickers').innerHTML = LEVELS.map(lv => `<span>${lv.sticker}</span>`).join('');
+      finishModalEl.classList.remove('hidden');
+      speakText(`好叻呀，${STUDENT_NAME}！全部完成啦！`);
+    }
+
+    async function loadLevel(index, autoSpeak = true) {
+      currentLevelIndex = index;
+      isLevelCompleted = completedLevels.has(index);
+      isDrawing = false;
+      activePointerId = null;
+      userPoints = [];
+      progressRatio = 0;
+      stopAnim();
+      charData = null;
+
+      const level = LEVELS[index];
+      levelBadgeEl.textContent = `第 ${index + 1} 關`;
+      strokeNameBadgeEl.textContent = `補上：第 ${level.missingIndex + 1} 畫「${level.strokeLabel}」`;
+      illustrationBoxEl.innerHTML = level.svg;
+      wordTitleEl.innerHTML = highlight(level.word, level.char);
+      lessonSentenceEl.innerHTML = highlight(level.sentence, level.char);
+      instructionTextEl.textContent = level.instruction;
+      successBannerEl.classList.toggle('hidden', !isLevelCompleted);
+      btnNext.classList.toggle('next-glow', isLevelCompleted);
+      btnNext.innerHTML = index === LEVELS.length - 1
+        ? '<span>第一字</span><span>🔁</span>'
+        : '<span>下一字</span><span>➡️</span>';
+
+      renderTiles();
+      renderStickers();
+      resizeCanvas();
+      if (autoSpeak) speakText(level.speakIntro);
+
+      const data = await loadCharData(level);
+      if (currentLevelIndex !== index) return;   // 期間已轉關
+      charData = data;
+      drawScene();
+    }
+
+    /* =========================================================
+     * 10. 事件綁定與啟動
+     * ========================================================= */
+    btnSpeak.addEventListener('click', () => {
+      ensureAudioContext();
+      speakText(LEVELS[currentLevelIndex].speakIntro);
+    });
+
+    btnHint.addEventListener('click', () => {
+      ensureAudioContext();
+      playHintAnimation();
+    });
+
+    btnDemo.addEventListener('click', () => {
+      ensureAudioContext();
+      playDemoAnimation();
+    });
+
+    btnClear.addEventListener('click', () => {
+      ensureAudioContext();
+      stopAnim();
+      isLevelCompleted = false;
+      completedLevels.delete(currentLevelIndex);
+      userPoints = [];
+      progressRatio = 0;
+      successBannerEl.classList.add('hidden');
+      btnNext.classList.remove('next-glow');
+      renderTiles();
+      renderStickers();
+      drawScene();
+      playChime();
+    });
+
+    btnNext.addEventListener('click', () => {
+      ensureAudioContext();
+      loadLevel((currentLevelIndex + 1) % LEVELS.length, true);
+    });
+
+    btnRestart.addEventListener('click', () => {
+      ensureAudioContext();
+      completedLevels.clear();
+      finishModalEl.classList.add('hidden');
+      loadLevel(0, true);
+    });
+
+    document.querySelectorAll('#difficulty-seg .seg-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        ensureAudioContext();
+        difficulty = b.dataset.diff;
+        renderDifficulty();
+        playChime();
+        if (!animId) drawScene();
+      });
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(() => resizeCanvas()).observe(canvasContainer);
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    }
+
+    window.addEventListener('load', () => {
+      $('student-line').textContent = `${STUDENT_NAME}同學・補筆畫小遊戲`;
+      renderDifficulty();
+      loadLevel(0, false);            // 首次不自動發聲，避免瀏覽器自動播放限制
+      LEVELS.forEach(loadCharData);   // 預先載入全部字形
+    });
+  </script>
+</body>
+</html>
